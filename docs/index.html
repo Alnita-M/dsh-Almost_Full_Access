@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almost Full Access — DeepSeek Harness 权限模式</title>
+<meta name="description" content="介于 workspace-write 与 Full access 之间的权限模式：命令先经确定性规则与子代理审查，不可逆或系统级操作需人工批准。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 5C18 5 12.5 7 8.5 9.5V22.5C8.5 32 15 40 24 43C33 40 39.5 32 39.5 22.5V9.5C35.5 7 30 5 24 5Z' fill='none' stroke='%232563EB' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --blue:#2563EB; --blue-dark:#1D4ED8; --ink:#0F172A; --muted:#5B6577;
+    --line:#E6E9EF; --bg:#F7F8FA; --card:#FFFFFF; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:var(--bg); line-height:1.65; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:960px;margin:0 auto;padding:0 24px}
+
+  header{border-bottom:1px solid var(--line);background:rgba(255,255,255,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:10}
+  .nav{display:flex;align-items:center;gap:12px;height:64px}
+  .nav .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--ink)}
+  .nav .brand svg{color:var(--blue)}
+  .nav .links{margin-left:auto;display:flex;gap:20px;font-size:14px;color:var(--muted)}
+  .nav .links a{color:var(--muted)}
+  .nav .links a:hover{color:var(--blue)}
+
+  .hero{padding:76px 0 64px;text-align:center}
+  .hero .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#EFF4FF;color:var(--blue);font-size:13px;font-weight:600;margin-bottom:22px}
+  .hero h1{font-size:44px;line-height:1.15;margin:0 0 14px;letter-spacing:-.5px}
+  .hero h1 .accent{color:var(--blue)}
+  .hero p.lead{font-size:17px;color:var(--muted);max-width:640px;margin:0 auto 30px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:10px;font-size:15px;font-weight:600;border:1px solid transparent;cursor:pointer}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary:hover{background:var(--blue-dark);text-decoration:none}
+  .btn-ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  .btn-ghost:hover{border-color:var(--blue);color:var(--blue);text-decoration:none}
+
+  section{padding:56px 0;border-top:1px solid var(--line)}
+  h2{font-size:26px;margin:0 0 8px;letter-spacing:-.3px}
+  .sub{color:var(--muted);margin:0 0 30px;font-size:15px}
+
+  .grid{display:grid;gap:16px}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:820px){.grid-3{grid-template-columns:1fr}.hero h1{font-size:34px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .card .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;padding:2px 8px;border-radius:6px;margin-bottom:12px}
+  .t-red{background:#FDECEC;color:#DC2626}
+  .t-amber{background:#FDF3E3;color:#D97706}
+  .t-green{background:#E8F7EE;color:#16A34A}
+
+  .code{position:relative;background:#0F172A;color:#E2E8F0;border-radius:12px;padding:16px 18px;font-family:"SF Mono","JetBrains Mono",Consolas,monospace;font-size:13.5px;overflow:auto;margin:0 0 12px}
+  .code .cmt{color:#7C8CA8}
+  .copy{position:absolute;top:10px;right:10px;background:#1E293B;color:#CBD5E1;border:1px solid #334155;border-radius:7px;font-size:12px;padding:4px 10px;cursor:pointer}
+  .copy:hover{background:#334155}
+
+  .checklist{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .checklist li{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-size:14.5px}
+  .checklist li svg{flex:none;color:var(--blue);margin-top:3px}
+  .checklist li strong{color:var(--ink)}
+
+  footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--muted);font-size:13.5px}
+  .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+  .foot .links{display:flex;gap:18px;flex-wrap:wrap}
+  .foot a{color:var(--muted)}
+  .foot a:hover{color:var(--blue)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <span class="brand">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true">
+        <path d="M24 5C18 5 12.5 7 8.5 9.5V22.5C8.5 32 15 40 24 43C33 40 39.5 32 39.5 22.5V9.5C35.5 7 30 5 24 5Z"/>
+      </svg>
+      Almost Full Access
+    </span>
+    <nav class="links">
+      <a href="#how">工作方式</a>
+      <a href="#install">安装</a>
+      <a href="#security">安全</a>
+      <a href="https://github.com/Alnita-M/dsh-Almost_Full_Access" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.npmjs.com/package/dsh-almost-full-access" target="_blank" rel="noopener">npm</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="badge">🛡️ v1.2.3 · DeepSeek Harness 插件</span>
+      <h1>介于 workspace-write 与 <span class="accent">Full access</span> 之间</h1>
+      <p class="lead">Almost Full Access 为 dsh 提供一档更聪明的权限模式：危险命令精确拦截，工作区内操作与可逆写入无感放行，动态命令交给子代理审查。</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#install">开始安装</a>
+        <a class="btn btn-ghost" href="https://github.com/Alnita-M/dsh-Almost_Full_Access" target="_blank" rel="noopener">查看源码</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>三条执行路径</h2>
+      <p class="sub">按命令的真实后果分级处理，而不是一刀切地放行或拦截。</p>
+      <div class="grid grid-3">
+        <div class="card">
+          <span class="tag t-red">确定性拦截</span>
+          <h3>不可逆 / 系统级</h3>
+          <p>删除、卸载、格式化、分区、引导、服务、驱动、系统注册表、账户、写系统关键路径（C:\Windows、Program Files、/etc、原始设备）——命中即弹出审批面板。</p>
+        </div>
+        <div class="card">
+          <span class="tag t-amber">子代理审查</span>
+          <h3>动态 / 间接命令</h3>
+          <p>iex、curl、下载执行、Start-Process、ssh、sudo、脚本调用、.NET 写类调用等，由 LLM 子代理快审；判 safe 直接执行，判 risky 才需人工确认，同命令 5 分钟内复用结论。</p>
+        </div>
+        <div class="card">
+          <span class="tag t-green">直接放行</span>
+          <h3>可逆 / 用户级</h3>
+          <p>工作区内操作、工作区外可逆写入（新建/复制/解压到普通路径）、HKCU 注册表、安装软件、setx（无 /M）——零打扰。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>安装</h2>
+      <p class="sub">要求 dsh Web 版（profiles/web）或桌面版，Node.js ≥ 16。</p>
+
+      <div class="code">
+        <button class="copy" data-copy="npm install -g dsh-almost-full-access\ndsh-afaccess-install">复制</button>
+        <div><span class="cmt"># 方式 A：npm registry（推荐）</span></div>
+        <div>npm install -g dsh-almost-full-access</div>
+        <div>dsh-afaccess-install</div>
+      </div>
+
+      <div class="code">
+        <button class="copy" data-copy="npx --yes --allow-git=all github:Alnita-M/dsh-Almost_Full_Access">复制</button>
+        <div><span class="cmt"># 方式 B：直接从 GitHub 安装</span></div>
+        <div>npx --yes --allow-git=all github:Alnita-M/dsh-Almost_Full_Access</div>
+      </div>
+
+      <div class="code">
+        <button class="copy" data-copy="dsh plugin --profile web add dsh-almost-full-access">复制</button>
+        <div><span class="cmt"># 方式 C：dsh 插件命令</span></div>
+        <div>dsh plugin --profile web add dsh-almost-full-access</div>
+      </div>
+
+      <p style="color:var(--muted);font-size:14px">安装后重启 dsh（或硬刷新浏览器），在权限选择器中切换到 <strong>🛡️ Almost Full Access</strong>。</p>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap">
+      <h2>安全模型</h2>
+      <p class="sub">默认失败即拒绝（fail-closed）：不确定就交给人来做决定。</p>
+      <ul class="checklist">
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span><strong>确定性命中锁定为必审批</strong> —— 子代理无法把确定性风险改判为放行，防止提示注入降级。</span></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span><strong>失败、超时、中止一律拒绝</strong> —— 审查不可用、面板不可达或命令被中断时，绝不静默放行。</span></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span><strong>按命令内容记忆</strong> —— 「记住本次会话的此命令」只在内容完全相同时免重复审批，重启即清。</span></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span><strong>可控的决策链路</strong> —— 随机 approvalId、同源请求头 + 回环 Origin 校验，审计日志对密钥模式脱敏。</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 Alnita-M · MIT License</span>
+    <span class="links">
+      <a href="https://github.com/Alnita-M/dsh-Almost_Full_Access" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.npmjs.com/package/dsh-almost-full-access" target="_blank" rel="noopener">npm</a>
+      <a href="PLUGIN-GUIDE.md">使用说明</a>
+      <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin" target="_blank" rel="noopener">awesome-dsh-plugin</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { flash(btn) }, function () { fallback(text, btn) });
+      } else { fallback(text, btn) }
+    });
+  });
+  function fallback(text, btn) {
+    var area = document.createElement('textarea');
+    area.value = text; document.body.appendChild(area); area.select();
+    try { document.execCommand('copy') } catch (e) {}
+    document.body.removeChild(area); flash(btn);
+  }
+  function flash(btn) {
+    var old = btn.textContent; btn.textContent = '已复制';
+    setTimeout(function () { btn.textContent = old }, 1200);
+  }
+</script>
+</body>
+</html>
